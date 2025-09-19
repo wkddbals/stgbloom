@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>극단 스테이지블룸</title>
+  <style>
+    :root{
+      --accent:#111827;
+      --muted:#6b7280;
+      --card:#f8fafc;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter, "Noto Sans KR", system-ui;
+      background:#fff;
+      color:#111;
+      line-height:1.4;
+    }
+
+    /* 상단바 스타일 */
+.nav{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:10px 20px;
+  background:var(--accent);
+  color:white;
+  position:sticky;
+  top:0;
+  z-index:20;
+}
+
+.nav-left{ display:flex; align-items:center; }
+.nav-left .logo{ width:50px; height:50px; border-radius:6px; object-fit:cover; }
+
+/* 중앙 메뉴: 화면 가운데 정렬 */
+.nav-center{
+  display:flex;
+  gap:24px;
+  justify-content:center;
+  align-items:center;
+  flex:1;
+}
+
+.nav-center a{
+  color:white;
+  text-decoration:none;
+  font-weight:600;
+  font-size:16px;
+}
+
+.nav-right{
+  display:flex;
+  gap:12px;
+  align-items:center;
+}
+
+
+    /* 컨테이너 */
+    .container{ max-width:1100px; margin:28px auto; padding:0 16px; }
+
+    /* 그리드 */
+    .grid{
+      display:grid;
+      grid-template-columns: repeat(auto-fill,minmax(160px,1fr));
+      gap:16px;
+      margin-top:20px;
+    }
+    .card{
+      background:var(--card);
+      border-radius:8px;
+      padding:8px;
+      text-align:center;
+      box-shadow:0 1px 4px rgba(0,0,0,0.04);
+    }
+    .card img{ width:100%; height:160px; object-fit:cover; border-radius:6px; }
+    .card .title{ margin-top:8px; font-weight:700; font-size:14px; }
+
+    /* 프로필 */
+    .profile{ display:flex; gap:20px; align-items:flex-start; }
+    .profile .left img{ width:260px; height:320px; object-fit:cover; border-radius:6px; }
+    .profile .right h2{ margin:0 0 8px 0; font-size:20px; font-weight:800; }
+    .profile .right pre{ white-space:pre-wrap; background:#fff; padding:10px; border-radius:6px; border:1px solid #eee; }
+
+    /* 폼 */
+    .form{ background:#fff; padding:12px; border-radius:8px; border:1px solid #eee; }
+    input[type="text"], input[type="password"], textarea{ width:100%; padding:8px; margin:6px 0 10px 0; border-radius:6px; border:1px solid #ddd; }
+    button{ padding:8px 12px; border-radius:6px; border:0; cursor:pointer; }
+    .btn-primary{ background:var(--accent); color:white; }
+    .btn-ghost{ background:#eef2ff; color:var(--accent); }
+    .row{ display:flex; gap:8px; align-items:center; }
+
+    /* 공지 리스트 */
+    .list{ border-top:1px solid #eee; margin-top:10px; }
+    .list-item{ display:flex; justify-content:space-between; padding:10px 6px; border-bottom:1px dashed #f0f0f0; align-items:center; }
+    .small{ font-size:13px; color:var(--muted); }
+
+    .admin-badge{ background:#10b981; color:white; padding:6px 10px; border-radius:999px; font-weight:700; font-size:13px; }
+
+    footer{ text-align:center; color:var(--muted); padding:30px 8px; }
+
+    @media(max-width:700px){
+      .profile{ flex-direction:column; }
+      .nav .left .menu{ display:none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 상단바 -->
+<nav class="nav">
+  <!-- 왼쪽: 로고 이미지 -->
+  <div class="nav-left">
+    <img src="logo.png" alt="대표 이미지" class="logo">
+  </div>
+
+  <!-- 중앙: 메뉴 -->
+  <div class="nav-center">
+    <a href="#home" class="brand">극단 스테이지블룸</a>
+    <a href="#members">단원소개</a>
+    <a href="#performances">공연</a>
+    <a href="#notices">공지사항</a>
+  </div>
+
+  <!-- 오른쪽: 로그인 / 관리자 -->
+  <div class="nav-right">
+    <span id="adminIndicator"></span>
+    <a href="#login" id="loginLink">로그인</a>
+  </div>
+</nav>
+
+  <!-- 내용 영역 -->
+  <main class="container" id="app"></main>
+
+  <footer>
+    © <span id="year"></span> 극단 스테이지블룸 — 제작: 당신
+  </footer>
+
+<script>
+  const $app = document.getElementById('app');
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  // 관리자 세션
+  let SESSION = JSON.parse(localStorage.getItem('sb_session')||'{"isAdmin":false}');
+
+  // 초기 데이터
+  let DATA = JSON.parse(localStorage.getItem('sb_data')||JSON.stringify({
+    home:{ introText:"극단 스테이지블룸에 오신 것을 환영합니다.", introImage:"" },
+    members:[],
+    performances:[],
+    notices:[]
+  }));
+
+  function saveData(){ localStorage.setItem('sb_data', JSON.stringify(DATA)); }
+  function saveSession(){ localStorage.setItem('sb_session', JSON.stringify(SESSION)); updateAdminIndicator(); }
+
+  function updateAdminIndicator(){
+    document.getElementById('adminIndicator').innerHTML = SESSION.isAdmin ? '<span class="admin-badge">관리자</span>' : '';
+    document.getElementById('loginLink').textContent = SESSION.isAdmin ? '로그아웃' : '로그인';
+  }
+
+  function uid(p='id'){ return p+'_'+Math.random().toString(36).slice(2,9); }
+
+  function escapeHtml(s){ return s?String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'):""; }
+
+  function fileToDataUrl(file){ return new Promise(res=>{
+    const reader=new FileReader(); reader.onload=e=>res(e.target.result); reader.readAsDataURL(file);
+  });}
+
+  function emptySvg(w,h,text){ return `data:image/svg+xml;utf8,`+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'><rect width='100%' height='100%' fill='#f3f4f6'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='#9ca3af' font-family='Arial' font-size='16'>${text}</text></svg>`); }
+
+  // 해시 라우팅
+  window.addEventListener('hashchange',router);
+  window.addEventListener('load',router);
+
+  function router(){
+    const hash = location.hash || '#home';
+    const parts = hash.slice(1).split('/').filter(Boolean);
+    if(parts[0]==='home'){ renderHome(); }
+    else if(parts[0]==='members'){ parts[1]? renderMemberProfile(parts[1]):renderMembers(); }
+    else if(parts[0]==='performances'){ parts[1]? renderPerformanceDetail(parts[1]):renderPerformances(); }
+    else if(parts[0]==='notices'){ renderNotices(); }
+    else if(parts[0]==='login'){ renderLogin(); }
+    else{ renderHome(); }
+  }
+
+  function renderHome(){
+    const home = DATA.home;
+    $app.innerHTML = `
+      <section>
+        <div style="display:flex; gap:20px; align-items:center; padding:18px; border-radius:8px; background:#fefefe; box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+          <div style="flex:1">
+            <h1 style="margin:0 0 8px 0; font-size:24px; font-weight:900">극단 스테이지블룸</h1>
+            <p>${escapeHtml(home.introText)}</p>
+            ${SESSION.isAdmin?`<button id="editHome" class="btn-primary">홈 수정</button>`:''}
+          </div>
+          <div>
+            <img src="${home.introImage||emptySvg(320,200,'이미지 없음')}" style="width:320px;height:200px;object-fit:cover;border-radius:6px">
+          </div>
+        </div>
+      </section>
+    `;
+    if(SESSION.isAdmin){ document.getElementById('editHome').addEventListener('click',editHome); }
+  }
+
+  function editHome(){
+    const home = DATA.home;
+    $app.innerHTML = `
+      <section>
+        <h2>홈 소개 수정</h2>
+        <div class="form">
+          <label>소개문</label>
+          <textarea id="introText" rows="6">${escapeHtml(home.introText)}</textarea>
+          <label>소개 이미지</label>
+          <input type="file" id="introImageFile" accept="image/*">
+          <div class="row">
+            <button id="saveHome" class="btn-primary">저장</button>
+            <button id="cancelHome" class="btn-ghost">취소</button>
+          </div>
+        </div>
+      </section>
+    `;
+    document.getElementById('saveHome').addEventListener('click',async()=>{
+      const file = document.getElementById('introImageFile').files[0];
+      if(file){ home.introImage = await fileToDataUrl(file); }
+      home.introText = document.getElementById('introText').value;
+      saveData();
+      location.hash='#home';
+    });
+    document.getElementById('cancelHome').addEventListener('click',()=>location.hash='#home');
+  }
+
+  function renderMembers(){
+    $app.innerHTML = `
+      <h2>단원소개</h2>
+      ${SESSION.isAdmin?`<button id="addMember" class="btn-primary">단원 추가</button>`:''}
+      <div class="grid">
+        ${DATA.members.map(m=>`
+          <div class="card">
+            <img src="${m.image||emptySvg(160,160,'사진 없음')}" />
+            <div class="title"><a href="#members/${m.id}">${escapeHtml(m.name)}</a></div>
+          </div>`).join('')}
+      </div>
+    `;
+    if(SESSION.isAdmin){ document.getElementById('addMember').addEventListener('click',addMember); }
+  }
+
+  function addMember(){
+    const id = uid('member');
+    DATA.members.push({id,name:'새 단원',role:'배우',image:''});
+    saveData();
+    location.hash=`#members/${id}`;
+  }
+
+  function renderMemberProfile(id){
+    const m = DATA.members.find(x=>x.id===id);
+    if(!m){ location.hash='#members'; return; }
+    $app.innerHTML = `
+      <div class="profile">
+        <div class="left">
+          <img src="${m.image||emptySvg(260,320,'사진 없음')}">
+          ${SESSION.isAdmin?`<input type="file" id="memberImage">`:""}
+        </div>
+        <div class="right">
+          <h2>${escapeHtml(m.name)}</h2>
+          <pre>역할: ${escapeHtml(m.role)}</pre>
+          ${SESSION.isAdmin?`<div class="row"><button id="saveMember" class="btn-primary">저장</button><button id="deleteMember" class="btn-ghost">삭제</button></div>`:''}
+        </div>
+      </div>
+    `;
+    if(SESSION.isAdmin){
+      const imgInput = document.getElementById('memberImage');
+      imgInput?.addEventListener('change',async()=>{
+        const file=imgInput.files[0];
+        if(file){ m.image = await fileToDataUrl(file); renderMemberProfile(id); }
+      });
+      document.getElementById('saveMember').addEventListener('click',()=>{
+        saveData(); location.hash=`#members/${id}`;
+      });
+      document.getElementById('deleteMember').addEventListener('click',()=>{
+        DATA.members = DATA.members.filter(x=>x.id!==id); saveData(); location.hash='#members';
+      });
+    }
+  }
+
+  function renderPerformances(){
+    $app.innerHTML = `
+      <h2>공연</h2>
+      ${SESSION.isAdmin?`<button id="addPerformance" class="btn-primary">공연 추가</button>`:''}
+      <div class="grid">
+        ${DATA.performances.map(p=>`
+          <div class="card">
+            <img src="${p.image||emptySvg(160,160,'포스터 없음')}">
+            <div class="title"><a href="#performances/${p.id}">${escapeHtml(p.title)}</a></div>
+          </div>`).join('')}
+      </div>
+    `;
+    if(SESSION.isAdmin){ document.getElementById('addPerformance').addEventListener('click',addPerformance); }
+  }
+
+  function addPerformance(){
+    const id = uid('perf');
+    DATA.performances.push({id,title:'새 공연',image:'',desc:'공연 설명'});
+    saveData(); location.hash=`#performances/${id}`;
+  }
+
+  function renderPerformanceDetail(id){
+    const p = DATA.performances.find(x=>x.id===id);
+    if(!p){ location.hash='#performances'; return; }
+    $app.innerHTML = `
+      <div class="profile">
+        <div class="left">
+          <img src="${p.image||emptySvg(260,320,'포스터 없음')}">
+          ${SESSION.isAdmin?`<input type="file" id="perfImage">`:""}
+        </div>
+        <div class="right">
+          <h2>${escapeHtml(p.title)}</h2>
+          <pre>${escapeHtml(p.desc)}</pre>
+          ${SESSION.isAdmin?`<div class="row"><button id="savePerf" class="btn-primary">저장</button><button id="deletePerf" class="btn-ghost">삭제</button></div>`:''}
+        </div>
+      </div>
+    `;
+    if(SESSION.isAdmin){
+      const imgInput = document.getElementById('perfImage');
+      imgInput?.addEventListener('change',async()=>{
+        const file=imgInput.files[0]; if(file){ p.image = await fileToDataUrl(file); renderPerformanceDetail(id); }
+      });
+      document.getElementById('savePerf').addEventListener('click',()=>{ saveData(); location.hash=`#performances/${id}`; });
+      document.getElementById('deletePerf').addEventListener('click',()=>{ DATA.performances = DATA.performances.filter(x=>x.id!==id); saveData(); location.hash='#performances'; });
+    }
+  }
+
+  function renderNotices(){
+    $app.innerHTML = `
+      <h2>공지사항</h2>
+      ${SESSION.isAdmin?`<button id="addNotice" class="btn-primary">공지 추가</button>`:''}
+      <div class="list">
+        ${DATA.notices.map(n=>`
+          <div class="list-item">
+            <div>${escapeHtml(n.text)}</div>
+            <div class="small">${n.date||''}</div>
+          </div>`).join('')}
+      </div>
+    `;
+    if(SESSION.isAdmin){ document.getElementById('addNotice').addEventListener('click',addNotice); }
+  }
+
+  function addNotice(){
+    DATA.notices.push({text:'새 공지',date:new Date().toLocaleDateString()});
+    saveData(); renderNotices();
+  }
+
+  function renderLogin(){
+    if(SESSION.isAdmin){
+      SESSION.isAdmin=false; saveSession(); location.hash='#home'; return;
+    }
+    $app.innerHTML = `
+      <h2>관리자 로그인</h2>
+      <div class="form">
+        <label>비밀번호</label>
+        <input type="password" id="pwd">
+        <button id="loginBtn" class="btn-primary">로그인</button>
+      </div>
+    `;
+    document.getElementById('loginBtn').addEventListener('click',()=>{
+      const pwd = document.getElementById('pwd').value;
+      if(pwd==='admin'){ SESSION.isAdmin=true; saveSession(); location.hash='#home'; }
+      else{ alert('비밀번호가 틀렸습니다.'); }
+    });
+  }
+
+  updateAdminIndicator();
+</script>
+
+</body>
+</html>
